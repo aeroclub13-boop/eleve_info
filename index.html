@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Carnet de correspondance - Final (Dashboard + Export/Import + Chart)</title>
+
+  <!-- FontAwesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Chart.js (remplace Recharts pour usage standalone) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root{
+      --admin:#0b6b3a;
+      --teacher:#1976d2;
+      --parent:#e67e22;
+      --student:#f39c12;
+      --bg:#f4f6f9;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --radius:12px;
+      --shadow: 0 8px 24px rgba(16,24,40,0.06);
+    }
+    *{box-sizing:border-box;margin:0;padding:0;font-family:Inter, "Segoe UI", Tahoma, Geneva, Verdana, sans-serif}
+    body{background:var(--bg);color:#0f172a;min-height:100vh;line-height:1.45}
+    body[dir="rtl"]{direction:rtl}
+    body[dir="ltr"]{direction:ltr}
+    .container{max-width:1180px;margin:18px auto;padding:14px}
+    header{background:linear-gradient(135deg,var(--admin),#1e7a3f);color:#fff;padding:14px;border-radius:10px;box-shadow:var(--shadow)}
+    .header-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .brand{display:flex;gap:10px;align-items:center}
+    .brand i{font-size:28px}
+    .brand h1{font-size:18px}
+    .lang-actions{display:flex;gap:8px;align-items:center}
+    .lang-btn{background:rgba(255,255,255,0.12);border:0;padding:8px 10px;border-radius:8px;color:#fff;cursor:pointer}
+    nav{margin-top:12px}
+    .nav{display:flex;gap:8px;flex-wrap:wrap;list-style:none;padding:0}
+    .nav button{background:var(--card);border:0;padding:10px 14px;border-radius:10px;cursor:pointer;box-shadow:0 6px 18px rgba(2,6,23,0.04)}
+    .nav button.active{outline:3px solid rgba(11,107,58,0.12)}
+    main{margin-top:18px}
+    .section{display:none;background:var(--card);border-radius:12px;padding:16px;box-shadow:var(--shadow);margin-bottom:16px}
+    .section.active{display:block}
+    .card{background:var(--card);border-radius:10px;padding:12px;box-shadow:0 6px 18px rgba(2,6,23,0.04);margin-bottom:12px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+    label{display:block;margin-bottom:6px;font-weight:700;color:#0f172a}
+    input[type="text"], input[type="password"], select, textarea{width:100%;padding:10px;border-radius:10px;border:1px solid #e6e9ee;background:#fff}
+    textarea{min-height:100px;resize:vertical}
+    .btn{padding:10px 14px;border-radius:10px;border:0;cursor:pointer;font-weight:700}
+    .btn-primary{background:var(--admin);color:#fff}
+    .btn-teacher{background:var(--teacher);color:#fff}
+    .btn-parent{background:var(--parent);color:#fff}
+    .btn-warning{background:var(--student);color:#111}
+    .btn-danger{background:#ef4444;color:#fff}
+    table{width:100%;border-collapse:collapse;margin-top:10px}
+    th,td{padding:10px;border-bottom:1px solid #f0f0f0;text-align:right}
+    th{background:#fbfbfb}
+    .small{font-size:0.9rem;color:var(--muted)}
+    .muted{color:var(--muted)}
+    .flex{display:flex;gap:8px;align-items:center}
+    .pill{padding:6px 10px;border-radius:999px;color:#fff;font-weight:700}
+    .pill.admin{background:var(--admin)} .pill.teacher{background:var(--teacher)} .pill.parent{background:var(--parent)} .pill.student{background:var(--student)}
+    .hidden{display:none !important}
+    @media (max-width:720px){ .header-row{flex-direction:column;align-items:flex-start} .nav{justify-content:flex-start} th,td{text-align:right} }
+  </style>
+</head>
+
+
+<body>
+  <header>
+    <div class="container">
+      <div class="header-row">
+        <div class="brand">
+          <i class="fas fa-school"></i>
+          <h1 id="app-title">دفتر المراسلة المدرسي - Final</h1>
+        </div>
+        <div class="flex lang-actions">
+          <div id="logged-as" class="muted small">غير متصل</div>
+          <button class="lang-btn" data-lang="ar">AR</button>
+          <button class="lang-btn" data-lang="fr">FR</button>
+          <button class="lang-btn" data-lang="en">EN</button>
+        </div>
+      </div>
+      <nav style="margin-top:12px">
+        <div class="nav" id="nav-buttons">
+          <button data-section="home" class="active"><i class="fas fa-home"></i>&nbsp;<span data-key="home">الرئيسية</span></button>
+          <button data-section="auth"><i class="fas fa-sign-in-alt"></i>&nbsp;<span data-key="auth">تسجيل الدخول</span></button>
+          <button data-section="admin-panel" id="nav-admin" class="hidden"><i class="fas fa-cog"></i>&nbsp;<span data-key="adminPanel">لوحة المدير</span></button>
+          <button data-section="teacher-panel" id="nav-teacher" class="hidden"><i class="fas fa-chalkboard-teacher"></i>&nbsp;<span data-key="teacherPanel">المعلم</span></button>
+          <button data-section="class-view" id="nav-class" class="hidden"><i class="fas fa-folder-open"></i>&nbsp;<span data-key="classView">القسم</span></button>
+          <button data-section="parent-view" id="nav-parent" class="hidden"><i class="fas fa-user-friends"></i>&nbsp;<span data-key="parentView">ولي الأمر</span></button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- USER BAR (export/import/logout shown to admin) -->
+    <div id="user-bar" class="card hidden" style="display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <span id="user-role-badge" class="pill"></span>
+        <span id="user-name" style="margin-inline:8px;font-weight:700"></span>
+      </div>
+      <div class="flex">
+        <button id="export-json" class="btn btn-warning hidden"><i class="fas fa-file-export"></i>&nbsp;<span data-key="export">تصدير</span></button>
+        <input id="import-file" type="file" accept=".json" class="hidden" />
+        <button id="import-json" class="btn btn-primary hidden"><i class="fas fa-file-import"></i>&nbsp;<span data-key="import">استيراد</span></button>
+        <button id="logout" class="btn btn-danger"><i class="fas fa-sign-out-alt"></i>&nbsp;<span data-key="logout">خروج</span></button>
+      </div>
+    </div>
+
+    <!-- HOME -->
+    <section id="home" class="section active">
+      <div class="card">
+        <h2 data-key="welcome">مرحبا</h2>
+        <p class="small" data-key="intro">نظام مبسط لإدارة المعلمين، التلاميذ والمراسلات — محلياً عبر المتصفح.</p>
+      </div>
+    </section>
+
+    <!-- AUTH -->
+    <section id="auth" class="section">
+      <div class="card">
+        <h3 data-key="authTitle">تسجيل الدخول</h3>
+        <div class="grid" style="grid-template-columns:1fr 200px;">
+          <div>
+            <label data-key="username">اسم المستخدم</label>
+            <input id="login-username" type="text" />
+            <label data-key="password" style="margin-top:8px">كلمة المرور</label>
+            <input id="login-password" type="password" />
+            <label style="margin-top:8px">الدور</label>
+            <select id="login-role">
+              <option value="admin">مدير</option>
+              <option value="teacher">معلم</option>
+              <option value="student">طالب</option>
+              <option value="parent">ولي أمر</option>
+            </select>
+            <div style="margin-top:12px">
+              <button id="btn-login" class="btn btn-primary">دخول</button>
+            </div>
+          </div>
+          <div>
+            <div class="card" style="text-align:center">
+              <p class="small">حسابات تجريبية</p>
+              <p><strong>admin / admin123</strong></p>
+              <p><strong>teacher1 / teach123</strong></p>
+              <p><strong>student1 / stud123</strong></p>
+              <p><strong>parent1 / parent123</strong></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN PANEL -->
+    <section id="admin-panel" class="section">
+      <div class="card">
+        <h3 data-key="adminDashboard">لوحة المدير</h3>
+        <div class="grid">
+          <div class="card">
+            <h4 data-key="teacherCount">عدد المعلمين</h4>
+            <p id="stat-teachers">0</p>
+          </div>
+          <div class="card">
+            <h4 data-key="studentCount">عدد التلاميذ</h4>
+            <p id="stat-students">0</p>
+          </div>
+          <div class="card">
+            <h4 data-key="msgCount">عدد الرسائل</h4>
+            <p id="stat-posts">0</p>
+          </div>
+          <div class="card">
+            <h4 data-key="lastPost">آخر منشور</h4>
+            <p id="stat-last">—</p>
+          </div>
+        </div>
+
+        <div style="margin-top:12px" class="card">
+          <h4>رسم بياني (نشر/شهر)</h4>
+          <canvas id="posts-chart" style="max-height:280px"></canvas>
+        </div>
+
+        <div style="margin-top:12px" class="card">
+          <h4 data-key="historyFilter">تصفية تاريخ الرسائل</h4>
+          <div class="grid" style="grid-template-columns:1fr 1fr;">
+            <select id="filter-role">
+              <option value="all">-- كل الأدوار --</option>
+              <option value="admin">المدير</option>
+              <option value="teacher">المعلم</option>
+              <option value="parent">ولي الأمر</option>
+              <option value="student">الطالب</option>
+            </select>
+            <select id="filter-class">
+              <option value="all">-- كل الأقسام --</option>
+            </select>
+          </div>
+          <div style="margin-top:8px">
+            <button id="btn-filter-history" class="btn btn-primary">تصفية</button>
+            <button id="btn-clear-history" class="btn btn-warning">مسح الفلتر</button>
+          </div>
+
+          <div id="history-list" style="margin-top:12px"></div>
+        </div>
+
+        <div style="margin-top:12px" class="card">
+          <h4 data-key="manageTeachers">إدارة المعلمين</h4>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input id="t-first" placeholder="الاسم" type="text" />
+            <input id="t-class" placeholder="القسم (مثلاً: 1AP)" type="text" />
+            <input id="t-username" placeholder="Username" type="text" />
+            <input id="t-password" placeholder="Password" type="password" />
+            <button id="btn-add-teacher" class="btn btn-primary">إضافة/حفظ</button>
+          </div>
+
+          <div style="margin-top:12px">
+            <table id="table-teachers">
+              <thead><tr><th>الاسم</th><th>القسم</th><th>Username</th><th>إجراءات</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- TEACHER PANEL -->
+    <section id="teacher-panel" class="section">
+      <div class="card">
+        <h3 data-key="teacherPanel">مساحة المعلم</h3>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <div style="flex:1;min-width:320px">
+            <h4>إدارة تلاميذك (قسمك فقط)</h4>
+            <input id="s-first" placeholder="الاسم" />
+            <input id="s-class" placeholder="القسم" />
+            <input id="s-username" placeholder="Username (طالب)" />
+            <input id="s-password" placeholder="Password (طالب)" />
+            <input id="p-username" placeholder="Username (ولي أمر)" />
+            <input id="p-password" placeholder="Password (ولي أمر)" />
+            <div style="margin-top:8px">
+              <button id="btn-add-student" class="btn btn-teacher">إضافة / حفظ التلميذ</button>
+            </div>
+          </div>
+
+          <div style="flex:1;min-width:320px">
+            <h4>منشورات القسم</h4>
+            <textarea id="teacher-post" placeholder="نشر رسالة لطلاب قسمك وأولياء أمورهم"></textarea>
+            <div style="margin-top:8px">
+              <button id="btn-post-teacher" class="btn btn-teacher">نشر</button>
+            </div>
+
+            <div style="margin-top:12px">
+              <h5>قائمة التلاميذ في قسمك</h5>
+              <table id="table-students">
+                <thead><tr><th>الاسم</th><th>Username</th><th>ولي الأمر</th><th>إجراءات</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLASS VIEW (student / teacher / parent read-only posts) -->
+    <section id="class-view" class="section">
+      <div class="card">
+        <h3 data-key="classView">عرض القسم و الرسائل</h3>
+        <div id="class-posts"></div>
+      </div>
+    </section>
+
+    <!-- PARENT VIEW -->
+    <section id="parent-view" class="section">
+      <div class="card">
+        <h3 data-key="parentView">منصة ولي الأمر</h3>
+        <div id="parent-posts"></div>
+        <div style="margin-top:12px">
+          <h4>إرسال رسالة إلى معلم طفلك</h4>
+          <select id="parent-to"></select>
+          <input id="parent-subject" placeholder="الموضوع" />
+          <textarea id="parent-msg" placeholder="نص الرسالة"></textarea>
+          <div style="margin-top:8px">
+            <button id="btn-parent-send" class="btn btn-parent">إرسال</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer style="text-align:center;margin:18px 0;color:var(--muted)">© 2025 - Carnet Correspondance - Local Demo</footer>
+
+
+<script>
+/* =============================
+   Utilities & LocalStorage keys
+   ============================= */
+const KS = {
+  USERS: 'cc_users_v3',
+  TEACHERS: 'cc_teachers_v3',
+  STUDENTS: 'cc_students_v3',
+  POSTS: 'cc_posts_v3',
+  LANG: 'cc_lang_v3'
+};
+const uid = ()=> 'id_' + Math.random().toString(36).slice(2,9);
+const save = (k,v)=> localStorage.setItem(k, JSON.stringify(v));
+const load = (k)=> { try{ const r = localStorage.getItem(k); return r ? JSON.parse(r) : null; } catch(e){return null;} };
+
+/* =============================
+   Default Data (created on first run)
+   ============================= */
+let users = load(KS.USERS) || [
+  {username:'admin', password:'admin123', role:'admin', name:'Directeur'},
+  {username:'teacher1', password:'teach123', role:'teacher', name:'أ. محمد', assignedClass:'1AP'},
+  {username:'student1', password:'stud123', role:'student', name:'أحمد محمد', assignedClass:'1AP'},
+  {username:'parent1', password:'parent123', role:'parent', name:'ولي أمر أحمد', childAssigned:'أحمد محمد'}
+];
+let teachers = load(KS.TEACHERS) || [
+  {id: uid(), name:'أ. محمد', username:'teacher1', classAssigned:'1AP'}
+];
+let students = load(KS.STUDENTS) || [
+  {id: uid(), firstname:'أحمد', lastname:'محمد', username:'student1', class:'1AP', parentUsername:'parent1'}
+];
+let posts = load(KS.POSTS) || [
+  {id: uid(), author:'teacher1', authorRole:'teacher', class:'1AP', targetRoles:['student','parent'], content:'Bienvenue — أول منشور للصف 1AP', date: new Date().toISOString()}
+];
+
+// ensure persistence
+save(KS.USERS, users); save(KS.TEACHERS, teachers); save(KS.STUDENTS, students); save(KS.POSTS, posts);
+
+/* =============================
+   State
+   ============================= */
+let currentUser = null;
+let currentLang = load(KS.LANG) || 'ar';
+
+/* =============================
+   Translations (expandable)
+   ============================= */
+const translations = {
+  ar: {
+    home:"الرئيسية", auth:"تسجيل الدخول", logout:"خروج",
+    welcome:"مرحبا", intro:"نظام محلي لإدارة المدرسة", authTitle:"تسجيل الدخول",
+    username:"اسم المستخدم", password:"كلمة المرور",
+    adminDashboard:"لوحة المدير", teacherCount:"عدد المعلمين", studentCount:"عدد التلاميذ",
+    msgCount:"عدد الرسائل", lastPost:"آخر منشور", manageTeachers:"إدارة المعلمين",
+    teacherPanel:"مساحة المعلم", classView:"عرض القسم", parentView:"مساحة ولي الأمر",
+    export:"تصدير", import:"استيراد", historyFilter:"سجل الرسائل"
+  },
+  fr: {
+    home:"Accueil", auth:"Connexion", logout:"Déconnexion",
+    welcome:"Bienvenue", intro:"Système local pour l'école", authTitle:"Connexion",
+    username:"Nom d'utilisateur", password:"Mot de passe",
+    adminDashboard:"Tableau de bord", teacherCount:"Enseignants", studentCount:"Élèves",
+    msgCount:"Messages", lastPost:"Dernier message", manageTeachers:"Gérer les enseignants",
+    teacherPanel:"Espace enseignant", classView:"Vue de la classe", parentView:"Espace parent",
+    export:"Exporter", import:"Importer", historyFilter:"Historique messages"
+  },
+  en: {
+    home:"Home", auth:"Login", logout:"Logout",
+    welcome:"Welcome", intro:"Local school management demo", authTitle:"Login",
+    username:"Username", password:"Password",
+    adminDashboard:"Admin Dashboard", teacherCount:"Teachers", studentCount:"Students",
+    msgCount:"Messages", lastPost:"Last Post", manageTeachers:"Manage teachers",
+    teacherPanel:"Teacher Panel", classView:"Class View", parentView:"Parent Area",
+    export:"Export", import:"Import", historyFilter:"Message history"
+  }
+};
+function t(key){ return (translations[currentLang] && translations[currentLang][key]) ? translations[currentLang][key] : key; }
+function applyTranslations(){
+  document.querySelectorAll('[data-key]').forEach(el=>{
+    const k = el.getAttribute('data-key');
+    if(k) el.textContent = t(k);
+  });
+  // small one-offs
+  document.querySelectorAll('.lang-btn').forEach(btn=>btn.textContent = btn.dataset.lang.toUpperCase());
+}
+applyTranslations();
+
+/* =============================
+   UI helpers: navigation & show/hide
+   ============================= */
+function showSection(id){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  const el = document.getElementById(id); if(el) el.classList.add('active');
+}
+document.querySelectorAll('.nav button').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    showSection(b.dataset.section);
+    if(b.dataset.section === 'admin-panel') updateDashboard();
+    if(b.dataset.section === 'teacher-panel') renderTeacherPanel();
+    if(b.dataset.section === 'class-view') renderClassPosts();
+    if(b.dataset.section === 'parent-view') renderParentPanel();
+  });
+});
+
+/* =============================
+   Language selector
+   ============================= */
+document.querySelectorAll('.lang-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    currentLang = btn.dataset.lang;
+    save(KS.LANG, currentLang);
+    applyTranslations();
+  });
+});
+
+/* =============================
+   Authentication
+   ============================= */
+const loginBtn = document.getElementById('btn-login');
+loginBtn.addEventListener('click', ()=>{
+  const u = document.getElementById('login-username').value.trim();
+  const p = document.getElementById('login-password').value.trim();
+  const r = document.getElementById('login-role').value;
+  if(!u || !p) return alert('يرجى ملء الحقول');
+  const found = users.find(x=>x.username === u && x.password === p && x.role === r);
+  if(!found) return alert('خطأ في بيانات الدخول أو الدور');
+  currentUser = found;
+  onLogin();
+});
+document.getElementById('logout').addEventListener('click', ()=> {
+  currentUser = null;
+  location.reload();
+});
+
+/* =============================
+   On login: setup UI per role
+   ============================= */
+function onLogin(){
+  // show userbar
+  document.getElementById('user-bar').classList.remove('hidden');
+  document.getElementById('user-role-badge').className = 'pill ' + (currentUser.role || '');
+  document.getElementById('user-name').textContent = currentUser.username + ' (' + currentUser.role + ')';
+  document.getElementById('logged-as').textContent = currentUser.username + ' — ' + currentUser.role;
+
+  // show/hide nav items according to role
+  document.getElementById('nav-admin').classList.toggle('hidden', currentUser.role !== 'admin');
+  document.getElementById('nav-teacher').classList.toggle('hidden', currentUser.role !== 'teacher');
+  document.getElementById('nav-class').classList.toggle('hidden', !(currentUser.role === 'teacher' || currentUser.role === 'student' || currentUser.role === 'parent'));
+  document.getElementById('nav-parent').classList.toggle('hidden', currentUser.role !== 'parent');
+
+  // admin gets export/import controls
+  document.getElementById('export-json').classList.toggle('hidden', currentUser.role !== 'admin');
+  document.getElementById('import-json').classList.toggle('hidden', currentUser.role !== 'admin');
+  document.getElementById('import-file').classList.toggle('hidden', true); // hidden input
+
+  // navigate to default role page
+  if(currentUser.role === 'admin') {
+    document.querySelector('[data-section="admin-panel"]').click();
+  } else if(currentUser.role === 'teacher') {
+    document.querySelector('[data-section="teacher-panel"]').click();
+  } else if(currentUser.role === 'parent') {
+    document.querySelector('[data-section="parent-view"]').click();
+  } else if(currentUser.role === 'student') {
+    document.querySelector('[data-section="class-view"]').click();
+  }
+
+  // render relevant panels
+  updateDashboard();
+  renderTeacherTable();
+  populateClassFilter();
+  renderTeacherPanel();
+  renderClassPosts();
+  renderParentPanel();
+}
+
+/* =============================
+   Dashboard: stats + Chart.js chart
+   ============================= */
+function updateDashboard(){
+  document.getElementById('stat-teachers').textContent = teachers.length;
+  document.getElementById('stat-students').textContent = students.length;
+  document.getElementById('stat-posts').textContent = posts.length;
+  document.getElementById('stat-last').textContent = posts.length ? posts[posts.length-1].content : '—';
+  renderTeacherTable();
+  renderHistoryList();
+  populateClassFilter();
+  renderPostsChart();
+}
+
+/* Chart: posts per month (simple) */
+let postsChart = null;
+function renderPostsChart(){
+  const ctx = document.getElementById('posts-chart').getContext('2d');
+  // aggregate posts by month-year
+  const map = {};
+  posts.forEach(p=>{
+    const d = new Date(p.date);
+    const key = `${d.getFullYear()}-${('0'+(d.getMonth()+1)).slice(-2)}`;
+    map[key] = (map[key]||0) + 1;
+  });
+  const keys = Object.keys(map).sort();
+  const values = keys.map(k=>map[k]);
+  // if chart exists, update
+  if(postsChart){
+    postsChart.data.labels = keys;
+    postsChart.data.datasets[0].data = values;
+    postsChart.update();
+    return;
+  }
+  postsChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: keys,
+      datasets: [{
+        label: 'Posts',
+        data: values,
+        backgroundColor: '#4f46e588',
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display:false } },
+      scales: {
+        x: { ticks: { maxRotation:0 } },
+        y: { beginAtZero:true, precision:0 }
+      }
+    }
+  });
+}
+
+/* =============================
+   History: filter by role & class
+   ============================= */
+function populateClassFilter(){
+  const sel = document.getElementById('filter-class');
+  sel.innerHTML = '<option value="all">-- كل الأقسام --</option>';
+  // collect distinct classes from teachers & students
+  const classes = new Set();
+  teachers.forEach(t => t.classAssigned && classes.add(t.classAssigned));
+  students.forEach(s => s.class && classes.add(s.class));
+  Array.from(classes).sort().forEach(c=>{
+    const opt = document.createElement('option'); opt.value = c; opt.textContent = c; sel.appendChild(opt);
+  });
+}
+document.getElementById('btn-filter-history').addEventListener('click', ()=>{
+  renderHistoryList();
+});
+document.getElementById('btn-clear-history').addEventListener('click', ()=>{
+  document.getElementById('filter-role').value = 'all';
+  document.getElementById('filter-class').value = 'all';
+  renderHistoryList();
+});
+
+function renderHistoryList(){
+  const roleF = document.getElementById('filter-role').value;
+  const classF = document.getElementById('filter-class').value;
+  const container = document.getElementById('history-list');
+  container.innerHTML = '';
+  // apply filters
+  const visible = posts.filter(p=>{
+    if(roleF !== 'all' && p.authorRole !== roleF) return false;
+    if(classF !== 'all' && p.class !== classF) return false;
+    return true;
+  }).slice().sort((a,b)=>new Date(b.date)-new Date(a.date));
+  if(visible.length === 0) container.innerHTML = '<div class="small muted">لا توجد رسائل</div>';
+  visible.forEach(p=>{
+    const d = document.createElement('div'); d.className = 'card';
+    d.innerHTML = `<div style="display:flex;justify-content:space-between"><strong>${p.author} <span class="small muted">(${p.authorRole||''})</span></strong><span class="small muted">${new Date(p.date).toLocaleString()}</span></div><div style="margin-top:6px">${p.content}</div><div style="margin-top:6px" class="small muted">class: ${p.class||'all'}</div>`;
+    container.appendChild(d);
+  });
+}
+
+/* =============================
+   CRUD: Teachers (admin)
+   ============================= */
+function renderTeacherTable(){
+  const tbody = document.querySelector('#table-teachers tbody');
+  if(!tbody) return;
+  tbody.innerHTML = '';
+  teachers.forEach(t=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${t.name}</td><td>${t.classAssigned||''}</td><td>${t.username||''}</td><td>
+      <button class="btn btn-warning btn-edit-teacher" data-id="${t.id}">تعديل</button>
+      <button class="btn btn-danger btn-del-teacher" data-id="${t.id}">حذف</button>
+    </td>`;
+    tbody.appendChild(tr);
+  });
+  // attach actions
+  document.querySelectorAll('.btn-del-teacher').forEach(b=>{
+    b.onclick = ()=> {
+      const id = b.dataset.id;
+      if(!confirm('حذف المعلم؟')) return;
+      const t = teachers.find(x=>x.id === id);
+      teachers = teachers.filter(x=>x.id !== id);
+      // remove teacher user account(s)
+      users = users.filter(u => !(u.username === t.username && u.role === 'teacher'));
+      save(KS.TEACHERS, teachers); save(KS.USERS, users);
+      renderTeacherTable(); updateDashboard();
+    };
+  });
+  document.querySelectorAll('.btn-edit-teacher').forEach(b=>{
+    b.onclick = ()=>{
+      const id = b.dataset.id;
+      const t = teachers.find(x=>x.id === id);
+      if(!t) return;
+      document.getElementById('t-first').value = t.name;
+      document.getElementById('t-class').value = t.classAssigned || '';
+      document.getElementById('t-username').value = t.username || '';
+      // find its user account to prefill password (if any)
+      const u = users.find(x=>x.username === t.username && x.role === 'teacher');
+      document.getElementById('t-password').value = u ? u.password : '';
+      document.getElementById('btn-add-teacher').dataset.editId = id;
+      // switch view
+      document.querySelector('[data-section="admin-panel"]').click();
+    };
+  });
+}
+
+// add / edit teacher
+document.getElementById('btn-add-teacher').addEventListener('click', ()=>{
+  if(!currentUser || currentUser.role !== 'admin') return alert('غير مسموح');
+  const nm = document.getElementById('t-first').value.trim();
+  const cls = document.getElementById('t-class').value.trim();
+  const uname = document.getElementById('t-username').value.trim();
+  const pwd = document.getElementById('t-password').value.trim();
+  if(!nm || !uname || !pwd) return alert('اكمل الحقول');
+  const editId = document.getElementById('btn-add-teacher').dataset.editId;
+  if(editId){
+    const t = teachers.find(x=>x.id===editId);
+    t.name = nm; t.classAssigned = cls; t.username = uname;
+    // update or create user
+    let u = users.find(x=>x.username === uname && x.role === 'teacher');
+    if(!u) users.push({username:uname,password:pwd,role:'teacher', assignedClass: cls});
+    else { u.password = pwd; u.assignedClass = cls; }
+    delete document.getElementById('btn-add-teacher').dataset.editId;
+    alert('تم التحديث');
+  } else {
+    if(users.some(x=>x.username === uname)) return alert('اسم المستخدم موجود');
+    const newT = { id: uid(), name: nm, username: uname, classAssigned: cls };
+    teachers.push(newT);
+    users.push({ username: uname, password: pwd, role: 'teacher', assignedClass: cls });
+    alert('تم الإضافة');
+  }
+  save(KS.TEACHERS, teachers); save(KS.USERS, users);
+  document.getElementById('t-first').value=''; document.getElementById('t-class').value=''; document.getElementById('t-username').value=''; document.getElementById('t-password').value='';
+  renderTeacherTable(); updateDashboard(); populateClassFilter();
+});
+
+/* =============================
+   Teacher: manage students (only teacher of the class or admin)
+   ============================= */
+function renderTeacherPanel(){
+  // Fill teacher student table if teacher
+  const tbody = document.querySelector('#table-students tbody');
+  if(!tbody) return;
+  tbody.innerHTML = '';
+  if(!currentUser) return;
+  // teacher only sees students of their class
+  let teacherClass = null;
+  if(currentUser.role === 'teacher') teacherClass = currentUser.assignedClass || (teachers.find(t=>t.username===currentUser.username)?.classAssigned);
+  const visible = (currentUser.role === 'teacher') ? students.filter(s=>s.class === teacherClass) : students;
+  visible.forEach(s=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${s.firstname||s.name||''} ${s.lastname||''}</td><td>${s.username||'-'}</td><td>${s.parentUsername||'-'}</td><td>
+      <button class="btn btn-warning edit-st" data-id="${s.id}">تعديل</button>
+      <button class="btn btn-danger del-st" data-id="${s.id}">حذف</button>
+    </td>`;
+    tbody.appendChild(tr);
+  });
+
+  document.querySelectorAll('.del-st').forEach(b=>{
+    b.onclick = ()=>{
+      if(!confirm('حذف التلميذ؟')) return;
+      const id = b.dataset.id;
+      const st = students.find(x=>x.id === id);
+      students = students.filter(x=>x.id !== id);
+      // remove student user
+      users = users.filter(u => !(u.username === st.username && u.role === 'student'));
+      save(KS.STUDENTS, students); save(KS.USERS, users);
+      renderTeacherPanel(); updateDashboard(); renderClassPosts();
+    };
+  });
+
+  document.querySelectorAll('.edit-st').forEach(b=>{
+    b.onclick = ()=>{
+      const id = b.dataset.id;
+      const s = students.find(x=>x.id === id);
+      if(!s) return;
+      // prefill fields for editing
+      document.getElementById('s-first').value = s.firstname || s.name || '';
+      document.getElementById('s-class').value = s.class || '';
+      document.getElementById('s-username').value = s.username || '';
+      document.getElementById('s-password').value = s.password || '';
+      document.getElementById('p-username').value = s.parentUsername || '';
+      document.getElementById('p-password').value = '';
+      document.getElementById('btn-add-student').dataset.editId = id;
+      // switch to teacher panel
+      document.querySelector('[data-section="teacher-panel"]').click();
+    };
+  });
+}
+
+// add/ update student
+document.getElementById('btn-add-student').addEventListener('click', ()=>{
+  if(!currentUser || (currentUser.role !== 'teacher' && currentUser.role !== 'admin')) return alert('غير مسموح');
+  const fn = document.getElementById('s-first').value.trim();
+  const cls = document.getElementById('s-class').value.trim();
+  const uname = document.getElementById('s-username').value.trim();
+  const pwd = document.getElementById('s-password').value.trim();
+  const pU = document.getElementById('p-username').value.trim();
+  const pP = document.getElementById('p-password').value.trim();
+  if(!fn || !cls) return alert('أكمل الحقول الأساسية');
+
+  // if teacher: ensure class matches teacher class
+  if(currentUser.role === 'teacher'){
+    const tClass = currentUser.assignedClass || (teachers.find(t=>t.username===currentUser.username)?.classAssigned);
+    if(tClass && cls !== tClass) return alert('يمكنك إضافة تلاميذ إلى صفك فقط');
+  }
+
+  const editId = document.getElementById('btn-add-student').dataset.editId;
+  if(editId){
+    const s = students.find(x=>x.id === editId);
+    s.firstname = fn; s.class = cls; s.username = uname; s.password = pwd; s.parentUsername = pU;
+    // update/create parent user
+    if(pU && pP){
+      const pu = users.find(x=>x.username === pU && x.role === 'parent');
+      if(!pu) users.push({username:pU,password:pP,role:'parent',childAssigned:fn});
+      else { pu.password = pP; pu.childAssigned = fn; }
+    }
+    // update/create student account
+    if(uname && pwd){
+      let su = users.find(x=>x.username===uname && x.role === 'student');
+      if(!su) users.push({username:uname,password:pwd,role:'student',childAssigned:fn});
+      else su.password = pwd;
+    }
+    delete document.getElementById('btn-add-student').dataset.editId;
+    alert('تم التحديث');
+  } else {
+    // new student
+    if(uname && users.some(x=>x.username === uname)) return alert('اسم المستخدم موجود');
+    const newS = { id: uid(), firstname: fn, lastname:'', username: uname, password: pwd, class: cls, parentUsername: pU };
+    students.push(newS);
+    if(uname) users.push({ username: uname, password: pwd, role: 'student', childAssigned: fn});
+    if(pU && pP && !users.some(x=>x.username === pU)) users.push({ username: pU, password: pP, role: 'parent', childAssigned: fn });
+    alert('تم إضافة التلميذ');
+  }
+  save(KS.STUDENTS, students); save(KS.USERS, users);
+  document.getElementById('s-first').value=''; document.getElementById('s-class').value=''; document.getElementById('s-username').value=''; document.getElementById('s-password').value=''; document.getElementById('p-username').value=''; document.getElementById('p-password').value='';
+  renderTeacherPanel(); updateDashboard(); populateParentTo();
+});
+
+/* =============================
+   Posts: teacher publish & admin publish
+   ============================= */
+document.getElementById('btn-post-teacher').addEventListener('click', ()=>{
+  if(!currentUser || currentUser.role !== 'teacher') return alert('غير مسموح');
+  const content = document.getElementById('teacher-post').value.trim();
+  if(!content) return alert('أدخل نص الرسالة');
+  const cls = currentUser.assignedClass || (teachers.find(t=>t.username===currentUser.username)?.classAssigned);
+  posts.push({ id: uid(), author: currentUser.username, authorRole: 'teacher', class: cls || 'all', targetRoles: ['student','parent'], content, date: new Date().toISOString() });
+  save(KS.POSTS, posts);
+  document.getElementById('teacher-post').value='';
+  updateDashboard(); renderClassPosts(); renderParentPanel();
+  alert('تم النشر');
+});
+
+// Admin publish via general history filter is handled by posts array manipulation — can extend as needed
+
+/* =============================
+   Render posts for class / parent
+   ============================= */
+function renderClassPosts(){
+  const div = document.getElementById('class-posts');
+  div.innerHTML = '';
+  // choose viewing class for currentUser
+  let viewClass = null;
+  if(!currentUser){ div.innerHTML = '<div class="small muted">سجل الرسائل (يرجى تسجيل الدخول لعرض المخصص)</div>'; return; }
+  if(currentUser.role === 'teacher') viewClass = currentUser.assignedClass || (teachers.find(t=>t.username===currentUser.username)?.classAssigned);
+  if(currentUser.role === 'student') { const s = students.find(x=>x.username === currentUser.username); viewClass = s ? s.class : null; }
+  if(currentUser.role === 'parent') { const s = students.find(x=>x.parentUsername === currentUser.username); viewClass = s ? s.class : null; }
+  // filter posts visible to this user (class match & targetRoles)
+  const visible = posts.filter(p=>{
+    if(p.class !== 'all' && viewClass && p.class !== viewClass) return false;
+    if(!p.targetRoles) return true; // default
+    if(p.targetRoles.includes('all')) return true;
+    if(currentUser.role === 'admin') return true;
+    if(p.targetRoles.includes(currentUser.role)) return true;
+    // parent->teacher private message
+    if(p.targetUser && currentUser.role === 'teacher' && p.targetUser === currentUser.username) return true;
+    return false;
+  }).sort((a,b)=>new Date(b.date)-new Date(a.date));
+  if(visible.length === 0) div.innerHTML = '<div class="small muted">لا توجد منشورات</div>';
+  visible.forEach(p=>{
+    const card = document.createElement('div'); card.className = 'card';
+    card.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>${p.author}</strong> <span class="small muted">(${p.authorRole||''})</span></div><div class="small muted">${new Date(p.date).toLocaleString()}</div></div><div style="margin-top:8px">${p.content}</div>`;
+    div.appendChild(card);
+  });
+}
+
+function renderParentPanel(){
+  const div = document.getElementById('parent-posts');
+  div.innerHTML = '';
+  if(!currentUser || currentUser.role !== 'parent') { div.innerHTML = '<div class="small muted">يرجى تسجيل الدخول كولي أمر</div>'; return; }
+  // find child's class
+  const child = students.find(s=>s.parentUsername === currentUser.username || (`${s.firstname} ${s.lastname}`) === currentUser.childAssigned);
+  const viewClass = child ? child.class : null;
+  const visible = posts.filter(p=>{
+    if(p.class !== 'all' && viewClass && p.class !== viewClass) return false;
+    if(!p.targetRoles) return true;
+    return p.targetRoles.includes('parent') || p.targetRoles.includes('student') || (p.targetRoles.includes('teacher') && p.targetUser === currentUser.username);
+  }).sort((a,b)=>new Date(b.date)-new Date(a.date));
+  if(visible.length === 0) div.innerHTML = '<div class="small muted">لا توجد رسائل</div>';
+  visible.forEach(p=>{
+    const card = document.createElement('div'); card.className = 'card';
+    card.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>${p.author}</strong> <span class="small muted">(${p.authorRole||''})</span></div><div class="small muted">${new Date(p.date).toLocaleString()}</div></div><div style="margin-top:8px">${p.content}</div>`;
+    div.appendChild(card);
+  });
+  populateParentTo();
+}
+
+/* Parent-to-teacher: populate select with teacher of child */
+function populateParentTo(){
+  const sel = document.getElementById('parent-to');
+  sel.innerHTML = '';
+  if(!currentUser || currentUser.role !== 'parent') return;
+  const child = students.find(s=>s.parentUsername === currentUser.username || (`${s.firstname} ${s.lastname}`) === currentUser.childAssigned);
+  if(!child){ sel.innerHTML = '<option value="">لا يوجد طفل مرتبط</option>'; return; }
+  const teacher = teachers.find(t => t.classAssigned === child.class);
+  if(!teacher) { sel.innerHTML = '<option value="">لا يوجد معلم مرتبط</option>'; return; }
+  sel.innerHTML = `<option value="${teacher.username}">${teacher.name} (${teacher.classAssigned})</option>`;
+}
+document.getElementById('btn-parent-send').addEventListener('click', ()=>{
+  if(!currentUser || currentUser.role !== 'parent') return alert('غير مسموح');
+  const to = document.getElementById('parent-to').value;
+  const subj = document.getElementById('parent-subject').value.trim();
+  const msg = document.getElementById('parent-msg').value.trim();
+  if(!to || !msg) return alert('أكمل الحقول');
+  // store private message targeted to teacher
+  posts.push({ id: uid(), author: currentUser.username, authorRole: 'parent', class: 'private', targetRoles: ['teacher'], targetUser: to, content: (subj? subj + ' - ':'') + msg, date: new Date().toISOString() });
+  save(KS.POSTS, posts);
+  alert('تم الإرسال إلى المعلم (رسالة خاصة)');
+  document.getElementById('parent-subject').value=''; document.getElementById('parent-msg').value='';
+  renderClassPosts();
+});
+
+/* =============================
+   Export / Import JSON (admin)
+   ============================= */
+document.getElementById('export-json').addEventListener('click', ()=>{
+  const data = { users, teachers, students, posts };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'carnet_backup.json'; a.click();
+});
+document.getElementById('import-json').addEventListener('click', ()=> document.getElementById('import-file').click());
+document.getElementById('import-file').addEventListener('change', (ev)=>{
+  const f = ev.target.files[0]; if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const d = JSON.parse(reader.result);
+      if(d.users) users = d.users;
+      if(d.teachers) teachers = d.teachers;
+      if(d.students) students = d.students;
+      if(d.posts) posts = d.posts;
+      save(KS.USERS, users); save(KS.TEACHERS, teachers); save(KS.STUDENTS, students); save(KS.POSTS, posts);
+      alert('تم الاستيراد بنجاح');
+      updateDashboard();
+    } catch(e){ alert('خطأ بالملف'); }
+  };
+  reader.readAsText(f);
+});
+
+/* =============================
+   Persistence: auto-save on unload & periodic
+   ============================= */
+window.addEventListener('beforeunload', ()=> {
+  save(KS.USERS, users); save(KS.TEACHERS, teachers); save(KS.STUDENTS, students); save(KS.POSTS, posts);
+});
+setInterval(()=>{ save(KS.USERS, users); save(KS.TEACHERS, teachers); save(KS.STUDENTS, students); save(KS.POSTS, posts); }, 5000);
+
+/* =============================
+   Initial render
+   ============================= */
+function init(){
+  applyTranslations();
+  renderTeacherTable();
+  populateClassFilter();
+  renderTeacherPanel();
+  renderClassPosts();
+  renderParentPanel();
+  renderPostsChart();
+  updateDashboard();
+}
+init();
+
+/* =============================
+   Expose some debug in console (optional)
+   ============================= */
+window._cc = { users, teachers, students, posts, saveAll: ()=>{ save(KS.USERS, users); save(KS.TEACHERS, teachers); save(KS.STUDENTS, students); save(KS.POSTS, posts); } };
+
+</script>
+</body>
+</html>
